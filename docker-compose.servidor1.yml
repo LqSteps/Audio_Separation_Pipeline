@@ -13,6 +13,8 @@ services:
     environment:
       - PRODUCAO=1             # mdx_extra, shifts 20, segment 270 (config/demucs_config)
       - DEMUCS_BACKEND=runpod
+      - DEMUCS_SHIFTS=10       # metade das passadas do servidor 2 (20): metade do tempo e do custo
+      - DEMUCS_SEGMENT=30      # o mais rápido medido; segment maior é mais lento (config/demucs_config)
       - FFMPEG_CODEC=libx264   # reencode 480p na CPU
       - ENVIO=local            # a entrega é cópia local para /mnt/16tb (config/network_config)
       - INPUT_DIR=/app/mnt/drive/Filmes_Entrada

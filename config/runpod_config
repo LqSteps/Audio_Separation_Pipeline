@@ -5,12 +5,12 @@
 # Todo valor pode ser trocado por variável de ambiente no docker-compose.servidor1.yml.
 
 # Imagem do worker (Dockerfile.runpod). Mesmo torch/demucs da produção, com o mdx_extra dentro.
-RUNPOD_IMAGEM="${RUNPOD_IMAGEM:-ghcr.io/lqsteps/demucs-runpod:latest}"
+RUNPOD_IMAGEM="${RUNPOD_IMAGEM:-ghcr.io/lqsteps/demucs-runpod:1}"
 # Id da credencial de registry da RunPod (Settings > Credentials), só se a imagem for privada.
 RUNPOD_REGISTRY="${RUNPOD_REGISTRY:-}"
 
 # GPUs tentadas em ordem, com o id exato do catálogo (tools/runpod_gpus.sh lista ids e preços).
-# Todas com 20 GB ou mais: o mdx_extra com --segment 270 usa a maior parte dos 20 GB da RTX 4000 Ada.
+# Com --segment 30 o Demucs usa ~2,6 GiB, então qualquer uma serve; com segment 270 são ~19 GiB.
 RUNPOD_GPUS="${RUNPOD_GPUS:-NVIDIA RTX A5000;NVIDIA GeForce RTX 3090;NVIDIA RTX 4000 Ada Generation;NVIDIA L4;NVIDIA A40}"
 # SECURE = datacenter da RunPod. COMMUNITY é mais barato, mas a máquina é de terceiros.
 RUNPOD_CLOUDS="${RUNPOD_CLOUDS:-SECURE}"
@@ -33,7 +33,7 @@ RUNPOD_JOBS_DIR="${RUNPOD_JOBS_DIR:-/app/runpod_jobs}"
 
 # Limites. Um pod esquecido custa por hora, então o orquestrador apaga o pod em qualquer saída.
 RUNPOD_BOOT_MIN="${RUNPOD_BOOT_MIN:-30}"      # sem progresso nesse tempo, troca de pod
-RUNPOD_MAX_HORAS="${RUNPOD_MAX_HORAS:-8}"     # uma dublagem leva ~2,5 h na RTX 4000 Ada
+RUNPOD_MAX_HORAS="${RUNPOD_MAX_HORAS:-8}"     # shifts 20 levava ~2,5 h na RTX 4000 Ada; shifts 10 ~1,2 h
 RUNPOD_TENTATIVAS="${RUNPOD_TENTATIVAS:-3}"   # pods que caíram antes de terminar
 
 RUNPOD_API="${RUNPOD_API:-https://api.runpod.io/v2}"

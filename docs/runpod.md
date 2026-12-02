@@ -49,7 +49,7 @@ O pod só faz conexões de saída (ssh para o servidor 1, porta 31754). Ele não
 |---|---|---|
 | `RUNPOD_GPUS` | A5000; 3090; 4000 Ada; L4; A40 | GPUs tentadas em ordem, separadas por `;`. Os ids exatos saem do `tools/runpod_gpus.sh` |
 | `RUNPOD_CLOUDS` | `SECURE` | `"SECURE COMMUNITY"` tenta as duas |
-| `RUNPOD_IMAGEM` | `ghcr.io/lqsteps/demucs-runpod:latest` | Imagem do worker. Use uma tag fixa em produção |
+| `RUNPOD_IMAGEM` | `ghcr.io/lqsteps/demucs-runpod:1` | Imagem do worker. Use uma tag fixa em produção |
 | `RUNPOD_REGISTRY` | vazio | Id da credencial de registry na RunPod, se a imagem for privada |
 | `RUNPOD_DATACENTERS` | vazio | Ex.: `"EU-RO-1 EU-SE-1"` |
 

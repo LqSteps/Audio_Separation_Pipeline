@@ -21,5 +21,11 @@ else
 	DIRREF="htdemucs"
 fi
 
+# O docker-compose.servidor1.yml troca shifts e segment para a Runpod. Medido no mdx_extra (overlap 0.1, 1 passada):
+# segment 15 s = 1,4 GiB e 19,5x tempo real; 30 s = 2,6 GiB e 19,3x; 60 s = 4,8 GiB e 18,7x; 150 s = 12 GiB e 16,9x;
+# 270 s = 18,8 GiB e 14,8x. Segment maior gasta mais VRAM e fica MAIS LENTO. O teto numa GPU de 24 GB é ~330 s.
+SHIFTS="${DEMUCS_SHIFTS:-$SHIFTS}"
+SEGMENT="${DEMUCS_SEGMENT:-$SEGMENT}"
+
 # Onde o Demucs roda: "local" (GPU desta máquina) ou "runpod" (um pod por dublagem, config/runpod_config).
 DEMUCS_BACKEND="${DEMUCS_BACKEND:-local}"
