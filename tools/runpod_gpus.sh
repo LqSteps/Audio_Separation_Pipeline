@@ -4,7 +4,6 @@
 chave="$(tr -d '[:space:]' < "${1:-/root/runpod-api-key}")"
 curl -sS -m 60 -H "Authorization: Bearer $chave" \
 	"https://api.runpod.io/v2/catalog/gpus?include=AVAILABILITY&product=POD" |
-	jq -r '(.gpus? // .data? // .) | if type == "array" then .[] else empty end
-		| select((.memory // 0) >= 20)
-		| [.id, "\(.memory) GB", "secure \(.price.secure // "-")", "community \(.price.community // "-")"] | @tsv' |
-	sort -t $'\t' -k3 | column -t -s $'\t'
+	jq -r '.gpus | map(select((.memory // 0) >= 16 and (.price.secure // 0) > 0)) | sort_by(.price.secure) | .[]
+		| [.id, "\(.memory) GB", "secure \(.price.secure)", "community \(.price.community // "-")", .availability] | @tsv' |
+	column -t -s $'\t'
