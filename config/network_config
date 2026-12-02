@@ -8,3 +8,12 @@ else
 	SSH_AGENT=servidor_1
 fi
 
+# ENVIO=local: a pipeline já roda no servidor 1 (docker-compose.servidor1.yml) e a entrega é uma cópia
+# local para /app/entrega, que é o /mnt/16tb/Audio_Separation_Pipeline. Sem ENVIO, envia por ssh.
+if [ "${ENVIO:-ssh}" == "local" ]; then
+	DESTINO="${ENTREGA_DIR:-/app/entrega}"
+	RSYNC_SSH=()
+else
+	DESTINO="$SSH_AGENT:/mnt/16tb/Audio_Separation_Pipeline"
+	RSYNC_SSH=(-e "ssh -p 31754 -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=4")
+fi

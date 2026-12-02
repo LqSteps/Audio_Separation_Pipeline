@@ -1,0 +1,18 @@
+# Orquestrador no servidor 1 (sem GPU): todas as etapas menos o Demucs, que vai para a RunPod.
+# Sem torch e sem CUDA. O ffmpeg é o do Ubuntu: o bin/ffmpeg da produção só tem encoders NVENC, sem libx264.
+FROM ubuntu:24.04
+
+RUN apt update && apt install -y \
+    ffmpeg \
+    rsync \
+    rclone \
+    openssh-client \
+    curl \
+    jq \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY . .
+
+ENTRYPOINT ["bash", "scripts/start_pipeline.sh"]

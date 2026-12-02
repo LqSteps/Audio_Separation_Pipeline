@@ -1,0 +1,38 @@
+# Pipeline no servidor 1 com o Demucs na RunPod (docs/runpod.md).
+# Na pasta /root/Audio_Separation_Pipeline do servidor 1, um .env com COMPOSE_FILE=docker-compose.servidor1.yml faz
+# o "docker compose" (e a aba Controle do Hub) usar este arquivo. O nome do projeto mantém o container
+# "audio_separation_pipeline-pipeline-1" e a imagem "audio_separation_pipeline-pipeline", que o Hub procura.
+name: audio_separation_pipeline
+
+services:
+  pipeline:
+    build:
+      context: .
+      dockerfile: Dockerfile.servidor1
+    hostname: servidor1-pipeline
+    environment:
+      - PRODUCAO=1             # mdx_extra, shifts 20, segment 270 (config/demucs_config)
+      - DEMUCS_BACKEND=runpod
+      - FFMPEG_CODEC=libx264   # reencode 480p na CPU
+      - ENVIO=local            # a entrega é cópia local para /mnt/16tb (config/network_config)
+      - INPUT_DIR=/app/mnt/drive/Filmes_Entrada
+    volumes:
+      # /mnt inteiro com "rslave": o Drive é o mount do rclone-drive.service em /mnt/drive e, quando ele
+      # reinicia, o remount só aparece no container se vier do diretório pai (ver docker-compose.yml).
+      - type: bind
+        source: /mnt
+        target: /app/mnt
+        bind:
+          propagation: rslave
+      # Área de trabalho, como no servidor 2. A entrega final continua em /mnt/16tb/Audio_Separation_Pipeline.
+      - /root/Audio_Separation_Pipeline/Media:/app/Media
+      - /root/Audio_Separation_Pipeline/logs:/app/logs
+      - /root/Audio_Separation_Pipeline/tmp:/app/tmp
+      - /mnt/16tb/Audio_Separation_Pipeline:/app/entrega
+      # Jobs que o pod busca e devolve pelo usuário "runpod" (rrsync). Fora da árvore que o SFTPGo mostra.
+      - /mnt/16tb/runpod_jobs:/app/runpod_jobs
+      # Segredos: ficam no /root do servidor 1, nunca no repositório.
+      - /root/runpod-api-key:/run/runpod/api-key:ro
+      - /root/runpod-worker-key:/run/runpod/worker-key:ro
+      - /etc/ssh/ssh_host_ed25519_key.pub:/run/runpod/host-key.pub:ro
+    restart: unless-stopped

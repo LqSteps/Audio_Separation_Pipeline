@@ -81,16 +81,34 @@ processar: (){
 			echo -e "${BoldIntenseCyan}[INFO] Processando $i...${ResetColor}"
 			
                         total=$((SHIFTS * 4))
-                        if PYTHONWARNINGS="ignore" "$DEMUCS" -n "$MODEL" --overlap 0.1 \
-                        --shifts "$SHIFTS" --segment "$SEGMENT" -o \
-			"$(dirname "${i}")/Stems" "$i" >/dev/null  2> >(tee "$demucs_saida" | (counter=1; prev=""; while IFS= read -r -d $'\r' line; do [[ "$prev" == *"100%"* && "$line" != *"100%"* ]] && ((counter++)); echo -e "${BoldIntenseGreen}$counter/$total${ResetColor}|$line" > "$current_progress"; prev="$line"; done)) \
-			&& [ -s "$stems_dir/vocals.wav" ]; then
+			# DEMUCS_BACKEND=runpod: o Demucs roda num pod com GPU e os stems voltam para o mesmo
+			# lugar (scripts/runpod_demucs.sh, docs/runpod.md). O resto da etapa não muda.
+			if [ "$DEMUCS_BACKEND" == "runpod" ]; then
+				"$SCRIPT_DIR/runpod_demucs.sh" "$i"
+			else
+				PYTHONWARNINGS="ignore" "$DEMUCS" -n "$MODEL" --overlap 0.1 \
+				--shifts "$SHIFTS" --segment "$SEGMENT" -o \
+				"$(dirname "${i}")/Stems" "$i" >/dev/null  2> >(tee "$demucs_saida" | (counter=1; prev=""; while IFS= read -r -d $'\r' line; do [[ "$prev" == *"100%"* && "$line" != *"100%"* ]] && ((counter++)); echo -e "${BoldIntenseGreen}$counter/$total${ResetColor}|$line" > "$current_progress"; prev="$line"; done))
+			fi
+			codigo=$?
+
+			# Código 2 do runpod_demucs.sh: a RunPod falhou (sem GPU, pod caiu), não o arquivo.
+			# Ele fica onde está e é tentado de novo na próxima volta.
+			if [ "$DEMUCS_BACKEND" == "runpod" ] && [ "$codigo" == 2 ]; then
+				echo "$(date) RunPod indisponível - $i" >> "$LOG_DIR/demucs_erros.log"
+				tail -5 "$demucs_saida" >> "$LOG_DIR/demucs_erros.log"
+				echo >> "$LOG_DIR/demucs_erros.log"
+				echo -e "${BoldIntenseYellow}[AVISO] RunPod indisponível, $i fica para a próxima volta.${ResetColor}"
+				exit 0
+			fi
+
+			if [ "$codigo" == 0 ] && [ -s "$stems_dir/vocals.wav" ]; then
 				echo -e "${BoldIntenseGreen}[SUCESSO] $i processado com sucesso.${ResetColor}"
 				# Resultado OK > Entrada com Status OK no log.
 				log_ok "$i" "$stems_dir" "demucs_split.log"
 
 			else
-				codigo=$? #Código de saída do Demucs: 137 = morto pelo sistema (falta de memória), 139 = segfault, 1 = erro do Python ou vocals.wav não gerado.
+				[ "$codigo" == 0 ] && codigo=1 #Código de saída do Demucs: 137 = morto pelo sistema (falta de memória), 139 = segfault, 1 = erro do Python ou vocals.wav não gerado.
 				sleep 1 #Dá tempo do tee terminar de gravar a saída do Demucs.
 				# Antes o erro do Demucs não ficava salvo em lugar nenhum. Agora as últimas linhas vão para logs/demucs_erros.log.
 				echo "$(date) Código $codigo - $i" >> "$LOG_DIR/demucs_erros.log"

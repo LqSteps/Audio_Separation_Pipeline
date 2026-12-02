@@ -1,0 +1,31 @@
+# Worker da RunPod: só o Demucs. Um pod por dublagem, criado pelo scripts/runpod_demucs.sh (docs/runpod.md).
+# Mesmo torch/demucs/soundfile do Dockerfile.prod, para os stems saírem iguais aos do servidor 2.
+# Build e envio (de uma máquina com docker, a imagem tem ~8 GB):
+#   docker build -f Dockerfile.runpod -t ghcr.io/lqsteps/demucs-runpod:<versão> .
+#   docker push ghcr.io/lqsteps/demucs-runpod:<versão>
+# A RunPod roda em linux/amd64; o runtime 12.4 aceita qualquer driver que a RunPod filtra com minCudaVersion 12.4.
+FROM nvidia/cuda:12.4.1-runtime-ubuntu22.04
+
+RUN apt update && apt install -y \
+    python3 \
+    python3-venv \
+    rsync \
+    openssh-client \
+    curl \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+RUN python3 -m venv .venv && \
+    .venv/bin/pip install -U pip setuptools wheel && \
+    .venv/bin/pip install torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cu121 && \
+    .venv/bin/pip install demucs==4.1.0 && \
+    .venv/bin/pip install soundfile==0.14.0
+
+# O mdx_extra (~640 MB) vai dentro da imagem: sem isso cada pod baixaria o modelo, e o download conta como tempo de GPU.
+RUN .venv/bin/python -c "from demucs.pretrained import get_model; get_model('mdx_extra')"
+
+COPY runpod/worker.sh /app/worker.sh
+
+ENTRYPOINT ["bash", "/app/worker.sh"]

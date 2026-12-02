@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+#
+# Demucs na RunPod (DEMUCS_BACKEND=runpod): o orquestrador roda no servidor 1, sem GPU, e cada dublagem
+# vira um pod com GPU que baixa o .wav, roda o Demucs, devolve os stems e é apagado. Ver docs/runpod.md.
+# Todo valor pode ser trocado por variável de ambiente no docker-compose.servidor1.yml.
+
+# Imagem do worker (Dockerfile.runpod). Mesmo torch/demucs da produção, com o mdx_extra dentro.
+RUNPOD_IMAGEM="${RUNPOD_IMAGEM:-ghcr.io/lqsteps/demucs-runpod:latest}"
+# Id da credencial de registry da RunPod (Settings > Credentials), só se a imagem for privada.
+RUNPOD_REGISTRY="${RUNPOD_REGISTRY:-}"
+
+# GPUs tentadas em ordem, com o id exato do catálogo (tools/runpod_gpus.sh lista ids e preços).
+# Todas com 20 GB ou mais: o mdx_extra com --segment 270 usa a maior parte dos 20 GB da RTX 4000 Ada.
+RUNPOD_GPUS="${RUNPOD_GPUS:-NVIDIA RTX A5000;NVIDIA GeForce RTX 3090;NVIDIA RTX 4000 Ada Generation;NVIDIA L4;NVIDIA A40}"
+# SECURE = datacenter da RunPod. COMMUNITY é mais barato, mas a máquina é de terceiros.
+RUNPOD_CLOUDS="${RUNPOD_CLOUDS:-SECURE}"
+# Vazio deixa a RunPod escolher. Ex.: "EU-RO-1 EU-SE-1" para ficar perto do servidor 1.
+RUNPOD_DATACENTERS="${RUNPOD_DATACENTERS:-}"
+RUNPOD_DISCO_GB="${RUNPOD_DISCO_GB:-50}"
+
+# Arquivos montados pelo docker-compose.servidor1.yml. O conteúdo nunca vai para o repositório.
+RUNPOD_API_KEY_ARQUIVO="${RUNPOD_API_KEY_ARQUIVO:-/run/runpod/api-key}"
+RUNPOD_CHAVE_ARQUIVO="${RUNPOD_CHAVE_ARQUIVO:-/run/runpod/worker-key}"
+RUNPOD_HOST_KEY_ARQUIVO="${RUNPOD_HOST_KEY_ARQUIVO:-/run/runpod/host-key.pub}"
+# Em vez da chave no env do pod, um secret da RunPod com a chave em base64: "{{ RUNPOD_SECRET_demucs_chave }}".
+RUNPOD_CHAVE_SECRET="${RUNPOD_CHAVE_SECRET:-}"
+
+# Onde o pod busca e entrega os arquivos: usuário "runpod" no servidor 1, preso pelo rrsync em /mnt/16tb/runpod_jobs.
+RUNPOD_SERVIDOR="${RUNPOD_SERVIDOR:-157.180.2.67}"
+RUNPOD_PORTA="${RUNPOD_PORTA:-31754}"
+RUNPOD_USUARIO="${RUNPOD_USUARIO:-runpod}"
+RUNPOD_JOBS_DIR="${RUNPOD_JOBS_DIR:-/app/runpod_jobs}"
+
+# Limites. Um pod esquecido custa por hora, então o orquestrador apaga o pod em qualquer saída.
+RUNPOD_BOOT_MIN="${RUNPOD_BOOT_MIN:-30}"      # sem progresso nesse tempo, troca de pod
+RUNPOD_MAX_HORAS="${RUNPOD_MAX_HORAS:-8}"     # uma dublagem leva ~2,5 h na RTX 4000 Ada
+RUNPOD_TENTATIVAS="${RUNPOD_TENTATIVAS:-3}"   # pods que caíram antes de terminar
+
+RUNPOD_API="${RUNPOD_API:-https://api.runpod.io/v2}"
+RUNPOD_INTERVALO="${RUNPOD_INTERVALO:-20}"  # segundos entre as checagens do job

@@ -4,7 +4,10 @@ source "$ROOT_DIR/libs/color_output.sh"
 
 # Usa build customizada do ffmpeg com codecs cuda no servidor com gpu,
 # no ambiente local de desenvolvimento usa h264 padrão.
-if [ $(hostname) == "Ubuntu-2404-noble-amd64-base" ]; then
+# FFMPEG_CODEC no ambiente tem prioridade: o servidor 1 não tem GPU e usa libx264.
+if [ -n "${FFMPEG_CODEC:-}" ]; then
+	echo -e "[INFO]Pipeline utilizando codec do ambiente:${BoldIntenseGreen} $FFMPEG_CODEC...${ResetColor}"
+elif [ $(hostname) == "Ubuntu-2404-noble-amd64-base" ]; then
 	echo -e "[INFO]Pipeline rodando em produção, utilizando codec:${BoldIntenseGreen} h264_nvenc...${ResetColor}"
 	FFMPEG_CODEC=h264_nvenc
 else

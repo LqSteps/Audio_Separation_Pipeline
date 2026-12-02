@@ -14,3 +14,4 @@ Falhas_Demucs/
 tmp/
 *.log
 models/
+.env

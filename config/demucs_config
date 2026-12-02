@@ -6,7 +6,8 @@ source "$ROOT_DIR/libs/color_output.sh"
 # GPU: mdx_extra, -segment 250, shifts 4
 # CPU Dev: ht_demucs, -segment 7, shifts 1
 #
-if [ $(hostname) == "Ubuntu-2404-noble-amd64-base" ]; then
+# PRODUCAO=1 liga a config de produção fora do servidor 2 (orquestrador no servidor 1, docker-compose.servidor1.yml).
+if [ "${PRODUCAO:-}" == 1 ] || [ $(hostname) == "Ubuntu-2404-noble-amd64-base" ]; then
         echo -e "[INFO] Pipeline rodando em produção, utilizando modelo: ${BoldIntenseGreen}mdx_extra...${ResetColor}"
 	MODEL="mdx_extra"
 	SEGMENT="270"
@@ -18,4 +19,7 @@ else
 	SEGMENT="7"
 	SHIFTS="1"
 	DIRREF="htdemucs"
-fi	
+fi
+
+# Onde o Demucs roda: "local" (GPU desta máquina) ou "runpod" (um pod por dublagem, config/runpod_config).
+DEMUCS_BACKEND="${DEMUCS_BACKEND:-local}"

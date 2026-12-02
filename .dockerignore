@@ -9,3 +9,4 @@ tmp/
 logs/
 .git/
 models/
+.env
