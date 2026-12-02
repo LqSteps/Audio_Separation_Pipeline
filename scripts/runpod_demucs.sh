@@ -69,14 +69,16 @@ estado_pod() {
 	esac
 }
 
-# Tenta cada GPU em cada cloud até um pod ser aceito. Define POD e GPU.
+# Tenta todas as GPUs na primeira cloud, depois todas na seguinte, até um pod ser aceito. Com
+# RUNPOD_CLOUDS="SECURE COMMUNITY" a community só é usada quando nenhuma GPU da lista tem vaga na secure.
+# Define POD e GPU.
 cria_pod() {
 	local gpu cloud corpo
 	local IFS_ORIGINAL="$IFS"
 	IFS=';' read -r -a gpus <<< "$RUNPOD_GPUS"
 	IFS="$IFS_ORIGINAL"
-	for gpu in "${gpus[@]}"; do
-		for cloud in $RUNPOD_CLOUDS; do
+	for cloud in $RUNPOD_CLOUDS; do
+		for gpu in "${gpus[@]}"; do
 			corpo="$(jq -n \
 				--arg name "$job" --arg image "$RUNPOD_IMAGEM" --arg gpu "$gpu" --arg cloud "$cloud" \
 				--argjson disk "$RUNPOD_DISCO_GB" --arg registry "$RUNPOD_REGISTRY" \
@@ -114,6 +116,7 @@ POD=""
 GPU=""
 jobdir=""
 motivo=""
+mkdir -p "$BASE_DIR/tmp"
 : > "$demucs_saida"
 
 if [ ! -s "$RUNPOD_API_KEY_ARQUIVO" ] || [ ! -s "$RUNPOD_HOST_KEY_ARQUIVO" ] || { [ -z "$RUNPOD_CHAVE_SECRET" ] && [ ! -s "$RUNPOD_CHAVE_ARQUIVO" ]; }; then

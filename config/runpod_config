@@ -12,8 +12,10 @@ RUNPOD_REGISTRY="${RUNPOD_REGISTRY:-}"
 # GPUs tentadas em ordem, com o id exato do catálogo (tools/runpod_gpus.sh lista ids e preços).
 # Com --segment 30 o Demucs usa ~2,6 GiB, então qualquer uma serve; com segment 270 são ~19 GiB.
 RUNPOD_GPUS="${RUNPOD_GPUS:-NVIDIA RTX A5000;NVIDIA RTX A4000;NVIDIA RTX A4500;NVIDIA RTX 4000 Ada Generation;NVIDIA GeForce RTX 3090;NVIDIA A40}"
-# SECURE = datacenter da RunPod. COMMUNITY é mais barato, mas a máquina é de terceiros.
-RUNPOD_CLOUDS="${RUNPOD_CLOUDS:-SECURE}"
+# SECURE = datacenter da RunPod. COMMUNITY é mais barato, mas a máquina é de terceiros (o dono vê o
+# wav, os stems e a chave do worker, que só dá rsync em /mnt/16tb/runpod_jobs). Em ordem: a community
+# é a reserva para quando nenhuma GPU da lista tem vaga na secure. Decidido em 02/12/2026.
+RUNPOD_CLOUDS="${RUNPOD_CLOUDS:-SECURE COMMUNITY}"
 # Vazio deixa a RunPod escolher. Ex.: "EU-RO-1 EU-SE-1" para ficar perto do servidor 1.
 RUNPOD_DATACENTERS="${RUNPOD_DATACENTERS:-}"
 RUNPOD_DISCO_GB="${RUNPOD_DISCO_GB:-50}"
