@@ -16,9 +16,18 @@ RUNPOD_GPUS="${RUNPOD_GPUS:-NVIDIA RTX A5000;NVIDIA RTX A4000;NVIDIA RTX A4500;N
 # wav, os stems e a chave do worker, que só dá rsync em /mnt/16tb/runpod_jobs). Em ordem: a community
 # é a reserva para quando nenhuma GPU da lista tem vaga na secure. Decidido em 02/12/2026.
 RUNPOD_CLOUDS="${RUNPOD_CLOUDS:-SECURE COMMUNITY}"
+# Teto em US$/h por pod: GPU da lista que custa mais que isso na cloud é pulada. Com 4 pods de uma vez as
+# baratas da secure acabam e sem teto o 4º pod caía na A40 (US$ 0,59). Com 0.30 entram A5000/A4000/A4500/
+# 4000 Ada na secure e todas menos a A40 (US$ 0,35) na community. Vazio = sem teto. Decidido em 03/12/2026.
+RUNPOD_PRECO_MAX="${RUNPOD_PRECO_MAX:-0.30}"
 # Vazio deixa a RunPod escolher. Ex.: "EU-RO-1 EU-SE-1" para ficar perto do servidor 1.
 RUNPOD_DATACENTERS="${RUNPOD_DATACENTERS:-}"
 RUNPOD_DISCO_GB="${RUNPOD_DISCO_GB:-50}"
+
+# Quantas dublagens vão para a Runpod ao mesmo tempo, um pod para cada (demucs_split.sh). A volta espera o lote
+# inteiro, então o custo é o mesmo de uma por vez (pods x horas) e a fila anda N vezes mais rápido.
+# 4 pedido em 03/12/2026, com a RTX A5000 (US$ 0,27/h na secure) na frente da lista.
+RUNPOD_PARALELO="${RUNPOD_PARALELO:-4}"
 
 # Arquivos montados pelo docker-compose.servidor1.yml. O conteúdo nunca vai para o repositório.
 RUNPOD_API_KEY_ARQUIVO="${RUNPOD_API_KEY_ARQUIVO:-/run/runpod/api-key}"

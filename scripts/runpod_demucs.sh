@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Roda o Demucs de UMA dublagem num pod da RunPod e espera terminar, como o demucs local.
 # Uso: runpod_demucs.sh <arquivo.wav>
+#      runpod_demucs.sh --limpa   (só apaga pods e jobs que sobraram de uma volta interrompida)
 # Saída: 0 = stems em <pasta do wav>/Stems/$MODEL/<nome>/; 1 = o Demucs falhou neste arquivo (vai para
 # Falhas_Demucs); 2 = falha da RunPod (sem GPU, pod caiu, sem chave): o arquivo fica para o próximo ciclo.
 # A saída do Demucs (ou o motivo da falha) fica em tmp/demucs_saida.txt, como no modo local.
+# Várias ao mesmo tempo (RUNPOD_PARALELO no demucs_split.sh): cada uma recebe RUNPOD_SLOT, os próprios
+# RUNPOD_PROGRESSO e RUNPOD_SAIDA, e RUNPOD_LIMPEZA=0, porque a limpeza apagaria os pods das outras.
 # Ver docs/runpod.md.
 
 readonly ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -13,8 +16,8 @@ source "$ROOT_DIR/config/demucs_config" >/dev/null
 source "$ROOT_DIR/config/runpod_config"
 
 PREFIXO="demucs-s1-" # Nome dos pods deste orquestrador. Pod com esse nome e sem job é órfão e é apagado.
-current_progress="$BASE_DIR/tmp/current_progress_demucs.txt"
-demucs_saida="$BASE_DIR/tmp/demucs_saida.txt"
+current_progress="${RUNPOD_PROGRESSO:-$BASE_DIR/tmp/current_progress_demucs.txt}"
+demucs_saida="${RUNPOD_SAIDA:-$BASE_DIR/tmp/demucs_saida.txt}"
 
 aviso() { echo -e "${BoldIntenseYellow}[RUNPOD] $*${ResetColor}"; }
 info() { echo -e "${BoldIntenseCyan}[RUNPOD] $*${ResetColor}"; }
@@ -69,16 +72,30 @@ estado_pod() {
 	esac
 }
 
+# preco_acima PREÇO: verdadeiro se passa de RUNPOD_PRECO_MAX (vazio = sem teto).
+preco_acima() {
+	[ -n "$RUNPOD_PRECO_MAX" ] && [ -n "$1" ] && jq -en --argjson p "$1" --argjson m "$RUNPOD_PRECO_MAX" '$p > $m' >/dev/null
+}
+
 # Tenta todas as GPUs na primeira cloud, depois todas na seguinte, até um pod ser aceito. Com
 # RUNPOD_CLOUDS="SECURE COMMUNITY" a community só é usada quando nenhuma GPU da lista tem vaga na secure.
-# Define POD e GPU.
+# GPU acima de RUNPOD_PRECO_MAX naquela cloud é pulada (preço do catálogo). Define POD e GPU.
 cria_pod() {
-	local gpu cloud corpo
+	local gpu cloud corpo catalogo preco custo
 	local IFS_ORIGINAL="$IFS"
 	IFS=';' read -r -a gpus <<< "$RUNPOD_GPUS"
 	IFS="$IFS_ORIGINAL"
+	# O catálogo traz o preço da secure e da community de cada GPU.
+	catalogo=""
+	if [ -n "$RUNPOD_PRECO_MAX" ] && api GET "/catalog/gpus" && [[ "$HTTP" == 2?? ]]; then
+		catalogo="$RESPOSTA"
+	fi
 	for cloud in $RUNPOD_CLOUDS; do
 		for gpu in "${gpus[@]}"; do
+			preco="$(jq -r --arg id "$gpu" --arg c "${cloud,,}" '(.gpus? // .)[]? | select(.id == $id) | .price[$c] // empty' <<< "$catalogo" 2>/dev/null)"
+			if preco_acima "$preco"; then
+				continue
+			fi
 			corpo="$(jq -n \
 				--arg name "$job" --arg image "$RUNPOD_IMAGEM" --arg gpu "$gpu" --arg cloud "$cloud" \
 				--argjson disk "$RUNPOD_DISCO_GB" --arg registry "$RUNPOD_REGISTRY" \
@@ -89,7 +106,15 @@ cria_pod() {
 				 + (if $registry != "" then {registry: $registry} else {} end)')"
 			api POST "/pods" "$corpo"
 			if [[ "$HTTP" == 2?? ]] && POD="$(jq -er '.id' <<< "$RESPOSTA")"; then
-				GPU="$gpu ($cloud, US\$ $(jq -r '.cost // "?"' <<< "$RESPOSTA")/h)"
+				custo="$(jq -r '.cost // empty' <<< "$RESPOSTA")"
+				# Sem catálogo (API fora) a conferência é aqui: pod mais caro que o teto é apagado na hora.
+				if preco_acima "$custo"; then
+					aviso "$gpu/$cloud saiu por US\$ $custo/h, acima do teto de US\$ $RUNPOD_PRECO_MAX. Apagando."
+					encerra_pod "$POD"
+					POD=""
+					continue
+				fi
+				GPU="$gpu ($cloud, US\$ ${custo:-?}/h)"
 				info "Pod $POD criado: $GPU."
 				return 0
 			fi
@@ -126,10 +151,14 @@ if [ ! -s "$RUNPOD_API_KEY_ARQUIVO" ] || [ ! -s "$RUNPOD_HOST_KEY_ARQUIVO" ] || 
 fi
 API_KEY="$(tr -d '[:space:]' < "$RUNPOD_API_KEY_ARQUIVO")"
 
-limpa_orfaos
-rm -rf "${RUNPOD_JOBS_DIR:?}/${PREFIXO:?}"* # Jobs de voltas interrompidas: só existe um job por vez.
+# Pods e jobs de voltas interrompidas. Só pode rodar quando nenhum job desta pipeline está em andamento.
+if [ "$wav" == "--limpa" ] || [ "${RUNPOD_LIMPEZA:-1}" == 1 ]; then
+	limpa_orfaos
+	rm -rf "${RUNPOD_JOBS_DIR:?}/${PREFIXO:?}"*
+fi
+[ "$wav" == "--limpa" ] && exit 0
 
-job="$PREFIXO$(date +%Y%m%d-%H%M%S)"
+job="$PREFIXO$(date +%Y%m%d-%H%M%S)-${RUNPOD_SLOT:-1}"
 jobdir="$RUNPOD_JOBS_DIR/$job"
 trap fim EXIT
 trap 'motivo="Interrompido."; exit 2' INT TERM HUP
@@ -168,7 +197,7 @@ while true; do
 			exit 2
 		fi
 		if ! cria_pod; then
-			motivo="Nenhuma GPU disponível ($RUNPOD_GPUS / $RUNPOD_CLOUDS); o arquivo fica para o próximo ciclo."
+			motivo="Nenhuma GPU disponível até US\$ ${RUNPOD_PRECO_MAX:-∞}/h ($RUNPOD_GPUS / $RUNPOD_CLOUDS); o arquivo fica para o próximo ciclo."
 			aviso "$motivo"
 			exit 2
 		fi

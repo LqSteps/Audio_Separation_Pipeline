@@ -7,7 +7,9 @@ O resto (reencode, layouts, extração, logs, Hub, Falhas_Demucs) não muda.
 ```text
 servidor 1 (container audio_separation_pipeline-pipeline-1, docker-compose.servidor1.yml)
   backup → reencode 480p (libx264) → divisão → layouts → mono/estéreo → 6 canais
-  → demucs_split.sh ──> scripts/runpod_demucs.sh
+  → demucs_split.sh: pega até RUNPOD_PARALELO dublagens prontas e roda um runpod_demucs.sh para cada,
+    ao mesmo tempo, cada um com a sua pasta tmp/demucs_slots/<n>/ (arquivo, progresso, saída do Demucs)
+    └─> scripts/runpod_demucs.sh (um por dublagem)
         1. copia o .wav para /mnt/16tb/runpod_jobs/<job>/entrada/
         2. cria o pod (POST /v2/pods) com a imagem ghcr.io/lqsteps/demucs-runpod
         3. a cada 20 s copia o progresso do pod para tmp/current_progress_demucs.txt (o Hub lê daí)
@@ -16,11 +18,27 @@ servidor 1 (container audio_separation_pipeline-pipeline-1, docker-compose.servi
 
 pod da RunPod (Dockerfile.runpod, runpod/worker.sh)
   rsync do .wav ← servidor 1 (usuário "runpod", rrsync preso em /mnt/16tb/runpod_jobs)
-  demucs mdx_extra --shifts 20 --segment 270 (o mesmo torch/demucs do servidor 2)
+  demucs mdx_extra --shifts 10 --segment 30 (o mesmo torch/demucs do servidor 2)
   rsync de out/, progresso e status → servidor 1
 ```
 
 O pod só faz conexões de saída (ssh para o servidor 1, porta 31754). Ele não abre porta e não recebe nada.
+
+## Várias dublagens ao mesmo tempo
+
+Com `RUNPOD_PARALELO=4`, cada volta do `start_pipeline.sh` manda até 4 dublagens para o Demucs, uma por pod,
+na mesma ordem de layouts do modo local (mono, estéreo, 5.1...). A volta espera as 4 terminarem e só então
+envia, limpa e começa a próxima, como fazia com uma dublagem só. O custo é o mesmo (pods × horas); a fila anda
+até 4 vezes mais rápido. Uma dublagem curta no lote deixa o pod dela apagado enquanto as outras terminam.
+
+- A limpeza de pods órfãos (`runpod_demucs.sh --limpa`) roda uma vez, antes do lote. Cada job do lote roda com
+  `RUNPOD_LIMPEZA=0`, senão um apagaria os pods dos outros.
+- Os jobs se chamam `demucs-s1-<data>-<slot>`.
+- O Hub e o `run_info/progress.sh` continuam lendo `tmp/current_*_demucs.txt`, que mostra a primeira dublagem
+  do lote ainda rodando. O Hub também lê `tmp/demucs_slots/` e mostra o lote inteiro.
+- Com várias de uma vez, as GPUs baratas podem acabar na secure. `RUNPOD_PRECO_MAX` (US$/h por pod, padrão 0.30)
+  pula as GPUs mais caras que isso, pelo preço do catálogo; se mesmo assim o pod sair mais caro, ele é apagado na
+  hora. Sem vaga abaixo do teto, a dublagem fica para a próxima volta.
 
 ## Segurança e custo
 
@@ -47,11 +65,13 @@ O pod só faz conexões de saída (ssh para o servidor 1, porta 31754). Ele não
 
 | Variável | Padrão | O que é |
 |---|---|---|
-| `RUNPOD_GPUS` | A5000; 3090; 4000 Ada; L4; A40 | GPUs tentadas em ordem, separadas por `;`. Os ids exatos saem do `tools/runpod_gpus.sh` |
-| `RUNPOD_CLOUDS` | `SECURE` | `"SECURE COMMUNITY"` tenta as duas |
+| `RUNPOD_GPUS` | A5000; A4000; A4500; 4000 Ada; 3090; A40 | GPUs tentadas em ordem, separadas por `;`. Os ids exatos saem do `tools/runpod_gpus.sh` |
+| `RUNPOD_CLOUDS` | `SECURE COMMUNITY` | Todas as GPUs na secure primeiro; a community é a reserva |
 | `RUNPOD_IMAGEM` | `ghcr.io/lqsteps/demucs-runpod:1` | Imagem do worker. Use uma tag fixa em produção |
 | `RUNPOD_REGISTRY` | vazio | Id da credencial de registry na RunPod, se a imagem for privada |
 | `RUNPOD_DATACENTERS` | vazio | Ex.: `"EU-RO-1 EU-SE-1"` |
+| `RUNPOD_PARALELO` | `4` | Dublagens ao mesmo tempo, um pod cada |
+| `RUNPOD_PRECO_MAX` | `0.30` | Teto em US$/h por pod. Vazio = sem teto |
 
 O docker-compose.servidor1.yml monta os arquivos secretos. Eles ficam no `/root` do servidor 1 e nunca no
 repositório:
