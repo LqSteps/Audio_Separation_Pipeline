@@ -13,9 +13,10 @@ RUNPOD_REGISTRY="${RUNPOD_REGISTRY:-}"
 # Com --segment 30 o Demucs usa ~2,6 GiB, então qualquer uma serve; com segment 270 são ~19 GiB.
 RUNPOD_GPUS="${RUNPOD_GPUS:-NVIDIA RTX A5000;NVIDIA RTX A4000;NVIDIA RTX A4500;NVIDIA RTX 4000 Ada Generation;NVIDIA GeForce RTX 3090;NVIDIA A40}"
 # SECURE = datacenter da RunPod. COMMUNITY é mais barato, mas a máquina é de terceiros (o dono vê o
-# wav, os stems e a chave do worker, que só dá rsync em /mnt/16tb/runpod_jobs). Em ordem: a community
-# é a reserva para quando nenhuma GPU da lista tem vaga na secure. Decidido em 02/12/2026.
-RUNPOD_CLOUDS="${RUNPOD_CLOUDS:-SECURE COMMUNITY}"
+# wav, os stems e a chave do worker, que só dá rsync em /mnt/16tb/runpod_jobs). Em ordem: todas as GPUs
+# da lista na community primeiro; a secure é a reserva. Era o contrário até 04/12/2026, quando a
+# community passou a ser a principal (mais barata: A5000 a US$ 0,16/h contra 0,27 na secure).
+RUNPOD_CLOUDS="${RUNPOD_CLOUDS:-COMMUNITY SECURE}"
 # Teto em US$/h por pod: GPU da lista que custa mais que isso na cloud é pulada. Com 4 pods de uma vez as
 # baratas da secure acabam e sem teto o 4º pod caía na A40 (US$ 0,59). Com 0.30 entram A5000/A4000/A4500/
 # 4000 Ada na secure e todas menos a A40 (US$ 0,35) na community. Vazio = sem teto. Decidido em 03/12/2026.

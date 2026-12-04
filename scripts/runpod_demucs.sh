@@ -78,7 +78,7 @@ preco_acima() {
 }
 
 # Tenta todas as GPUs na primeira cloud, depois todas na seguinte, até um pod ser aceito. Com
-# RUNPOD_CLOUDS="SECURE COMMUNITY" a community só é usada quando nenhuma GPU da lista tem vaga na secure.
+# RUNPOD_CLOUDS="COMMUNITY SECURE" a secure só é usada quando nenhuma GPU da lista tem vaga na community.
 # GPU acima de RUNPOD_PRECO_MAX naquela cloud é pulada (preço do catálogo). Define POD e GPU.
 cria_pod() {
 	local gpu cloud corpo catalogo preco custo

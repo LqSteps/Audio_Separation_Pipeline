@@ -58,15 +58,15 @@ até 4 vezes mais rápido. Uma dublagem curta no lote deixa o pod dela apagado e
   `authorized_keys`). Não dá shell nem acesso ao resto do servidor 1. Ela vai no env do pod. Para não
   aparecer no painel, crie um secret na RunPod com a chave em base64 e use
   `RUNPOD_CHAVE_SECRET="{{ RUNPOD_SECRET_<nome> }}"`.
-- **Cloud:** o padrão é `SECURE` (datacenter da RunPod). `COMMUNITY` sai mais barato, mas a máquina é de
-  terceiros e o áudio das dublagens passa por ela.
+- **Cloud:** o padrão é `COMMUNITY` primeiro e `SECURE` (datacenter da RunPod) como reserva. A community sai
+  mais barata, mas a máquina é de terceiros e o áudio das dublagens passa por ela.
 
 ## Configuração (config/runpod_config)
 
 | Variável | Padrão | O que é |
 |---|---|---|
 | `RUNPOD_GPUS` | A5000; A4000; A4500; 4000 Ada; 3090; A40 | GPUs tentadas em ordem, separadas por `;`. Os ids exatos saem do `tools/runpod_gpus.sh` |
-| `RUNPOD_CLOUDS` | `SECURE COMMUNITY` | Todas as GPUs na secure primeiro; a community é a reserva |
+| `RUNPOD_CLOUDS` | `COMMUNITY SECURE` | Todas as GPUs na community primeiro; a secure é a reserva |
 | `RUNPOD_IMAGEM` | `ghcr.io/lqsteps/demucs-runpod:1` | Imagem do worker. Use uma tag fixa em produção |
 | `RUNPOD_REGISTRY` | vazio | Id da credencial de registry na RunPod, se a imagem for privada |
 | `RUNPOD_DATACENTERS` | vazio | Ex.: `"EU-RO-1 EU-SE-1"` |
