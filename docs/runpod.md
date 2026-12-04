@@ -72,6 +72,7 @@ até 4 vezes mais rápido. Uma dublagem curta no lote deixa o pod dela apagado e
 | `RUNPOD_DATACENTERS` | vazio | Ex.: `"EU-RO-1 EU-SE-1"` |
 | `RUNPOD_PARALELO` | `4` | Dublagens ao mesmo tempo, um pod cada |
 | `RUNPOD_PRECO_MAX` | `0.30` | Teto em US$/h por pod. Vazio = sem teto |
+| `RUNPOD_RAM_BASE_GB`, `RUNPOD_RAM_GB_POR_HORA`, `RUNPOD_RAM_MIN_GB` | `8`, `17`, `16` | RAM mínima da máquina do pod pela duração da dublagem (o Demucs usa ~16 GB por hora de áudio). Código 137 (sem RAM) troca de pod pedindo 50% a mais |
 
 O docker-compose.servidor1.yml monta os arquivos secretos. Eles ficam no `/root` do servidor 1 e nunca no
 repositório:

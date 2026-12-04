@@ -99,8 +99,8 @@ cria_pod() {
 			corpo="$(jq -n \
 				--arg name "$job" --arg image "$RUNPOD_IMAGEM" --arg gpu "$gpu" --arg cloud "$cloud" \
 				--argjson disk "$RUNPOD_DISCO_GB" --arg registry "$RUNPOD_REGISTRY" \
-				--argjson env "$env_pod" --arg dcs "$RUNPOD_DATACENTERS" \
-				'{name: $name, image: $image, gpu: {id: $gpu, count: 1, minCudaVersion: "12.4"},
+				--argjson env "$env_pod" --arg dcs "$RUNPOD_DATACENTERS" --argjson ram "$ram_gb" \
+				'{name: $name, image: $image, gpu: {id: $gpu, count: 1, minCudaVersion: "12.4", minRamPerGpu: $ram},
 				  cloud: $cloud, disk: $disk, env: $env}
 				 + (if $dcs != "" then {dataCenterIds: ($dcs | split(" "))} else {} end)
 				 + (if $registry != "" then {registry: $registry} else {} end)')"
@@ -114,7 +114,7 @@ cria_pod() {
 					POD=""
 					continue
 				fi
-				GPU="$gpu ($cloud, US\$ ${custo:-?}/h)"
+				GPU="$gpu ($cloud, US\$ ${custo:-?}/h, $(jq -r '.gpu.memory // .memoryInGb // "?"' <<< "$RESPOSTA") GB de RAM)"
 				info "Pod $POD criado: $GPU."
 				return 0
 			fi
@@ -182,9 +182,16 @@ env_pod="$(jq -n --arg job "$job" --arg servidor "$RUNPOD_SERVIDOR" --arg porta 
 	'{JOB: $job, SERVIDOR: $servidor, PORTA: $porta, USUARIO: $usuario, CHAVE_B64: $chave,
 	  KNOWN_HOSTS: $known, MODEL: $model, SHIFTS: $shifts, SEGMENT: $segment}')"
 
+# RAM mínima da máquina do pod. O Demucs guarda o áudio inteiro na RAM: medido em 04/12/2026, ~16 GB por hora
+# de áudio, mais o modelo e o CUDA. Uma parte de 45 min morreu (código 137) numa máquina da community com pouca RAM.
+duracao="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$wav" 2>/dev/null | cut -d. -f1)"
+ram_gb=$(( RUNPOD_RAM_BASE_GB + ( ${duracao:-3600} * RUNPOD_RAM_GB_POR_HORA + 3599 ) / 3600 ))
+[ "$ram_gb" -lt "$RUNPOD_RAM_MIN_GB" ] && ram_gb=$RUNPOD_RAM_MIN_GB
+
 total=$((SHIFTS * 4))
 inicio=$(date +%s)
 tentativa=0
+falha="" # "sem_ram" quando o último pod foi trocado por falta de RAM
 volta=0
 while true; do
 	agora=$(date +%s)
@@ -193,11 +200,16 @@ while true; do
 		tentativa=$((tentativa + 1))
 		if [ "$tentativa" -gt "$RUNPOD_TENTATIVAS" ]; then
 			motivo="Desisti depois de $RUNPOD_TENTATIVAS pods; o arquivo fica para o próximo ciclo."
+			# Sem RAM em nenhuma das tentativas: aí sim é o arquivo (a pipeline manda para Falhas_Demucs).
+			if [ "$falha" == "sem_ram" ]; then
+				motivo="Faltou RAM em $RUNPOD_TENTATIVAS pods (o último pedido foi de $ram_gb GB)."
+				exit 1
+			fi
 			aviso "$motivo"
 			exit 2
 		fi
 		if ! cria_pod; then
-			motivo="Nenhuma GPU disponível até US\$ ${RUNPOD_PRECO_MAX:-∞}/h ($RUNPOD_GPUS / $RUNPOD_CLOUDS); o arquivo fica para o próximo ciclo."
+			motivo="Nenhuma GPU disponível até US\$ ${RUNPOD_PRECO_MAX:-∞}/h com $ram_gb GB de RAM ($RUNPOD_GPUS / $RUNPOD_CLOUDS); o arquivo fica para o próximo ciclo."
 			aviso "$motivo"
 			exit 2
 		fi
@@ -231,7 +243,15 @@ while true; do
 		erro_infra*)
 			aviso "Pod $POD: $status. Trocando de pod."
 			encerra_pod "$POD"
-			POD=""
+			POD=""; falha=""
+			continue
+			;;
+		"erro 137")
+			# 137 = o sistema matou o Demucs por falta de RAM: é a máquina, não o arquivo. Tenta outra com 50% a mais.
+			ram_gb=$(( ram_gb * 3 / 2 ))
+			aviso "Pod $POD sem RAM para o Demucs ($GPU). Trocando por um com pelo menos $ram_gb GB."
+			encerra_pod "$POD"
+			POD=""; falha="sem_ram"
 			continue
 			;;
 		*)
@@ -249,7 +269,7 @@ while true; do
 		if [ $((agora - criado)) -gt $((RUNPOD_BOOT_MIN * 60)) ]; then
 			aviso "Pod $POD sem progresso em $RUNPOD_BOOT_MIN min. Trocando de pod."
 			encerra_pod "$POD"
-			POD=""
+			POD=""; falha=""
 			continue
 		fi
 	fi
@@ -261,7 +281,7 @@ while true; do
 		SUMIU|TERMINATED|ERROR|EXITED)
 			aviso "Pod $POD está $estado antes de terminar. Trocando de pod."
 			[ "$estado" != SUMIU ] && encerra_pod "$POD"
-			POD=""
+			POD=""; falha=""
 			continue
 			;;
 		esac

@@ -11,7 +11,9 @@ RUNPOD_REGISTRY="${RUNPOD_REGISTRY:-}"
 
 # GPUs tentadas em ordem, com o id exato do catálogo (tools/runpod_gpus.sh lista ids e preços).
 # Com --segment 30 o Demucs usa ~2,6 GiB, então qualquer uma serve; com segment 270 são ~19 GiB.
-RUNPOD_GPUS="${RUNPOD_GPUS:-NVIDIA RTX A5000;NVIDIA RTX A4000;NVIDIA RTX A4500;NVIDIA RTX 4000 Ada Generation;NVIDIA GeForce RTX 3090;NVIDIA A40}"
+# Depois das 6 primeiras, as que entraram em 04/12/2026 para faltar menos GPU com 4 pods ao mesmo tempo: todas até
+# US$ 0,30/h em alguma cloud e com VRAM de sobra para os ~2,6 GiB do segment 30.
+RUNPOD_GPUS="${RUNPOD_GPUS:-NVIDIA RTX A5000;NVIDIA RTX A4000;NVIDIA RTX A4500;NVIDIA RTX 4000 Ada Generation;NVIDIA GeForce RTX 3090;NVIDIA A40;NVIDIA GeForce RTX 3080;NVIDIA GeForce RTX 3080 Ti;NVIDIA GeForce RTX 4070 Ti;Tesla V100-SXM2-16GB;NVIDIA RTX 2000 Ada Generation;NVIDIA GeForce RTX 3090 Ti;NVIDIA GeForce RTX 4080;NVIDIA GeForce RTX 4080 SUPER}"
 # SECURE = datacenter da RunPod. COMMUNITY é mais barato, mas a máquina é de terceiros (o dono vê o
 # wav, os stems e a chave do worker, que só dá rsync em /mnt/16tb/runpod_jobs). Em ordem: todas as GPUs
 # da lista na community primeiro; a secure é a reserva. Era o contrário até 04/12/2026, quando a
@@ -24,6 +26,13 @@ RUNPOD_PRECO_MAX="${RUNPOD_PRECO_MAX:-0.30}"
 # Vazio deixa a RunPod escolher. Ex.: "EU-RO-1 EU-SE-1" para ficar perto do servidor 1.
 RUNPOD_DATACENTERS="${RUNPOD_DATACENTERS:-}"
 RUNPOD_DISCO_GB="${RUNPOD_DISCO_GB:-50}"
+
+# RAM mínima da máquina do pod (minRamPerGpu), pela duração da dublagem: BASE + GB_POR_HORA x horas, nunca menos
+# que MIN. Medido em 04/12/2026: o Demucs usa ~16 GB de RAM por hora de áudio (parte de 45 min ~20 GB; filme
+# de 2h30 sem divisão ~50 GB). Sem isso, uma máquina da community com 14 GB matou o Demucs (código 137).
+RUNPOD_RAM_BASE_GB="${RUNPOD_RAM_BASE_GB:-8}"
+RUNPOD_RAM_GB_POR_HORA="${RUNPOD_RAM_GB_POR_HORA:-17}"
+RUNPOD_RAM_MIN_GB="${RUNPOD_RAM_MIN_GB:-16}"
 
 # Quantas dublagens vão para a Runpod ao mesmo tempo, um pod para cada (demucs_split.sh). A volta espera o lote
 # inteiro, então o custo é o mesmo de uma por vez (pods x horas) e a fila anda N vezes mais rápido.
