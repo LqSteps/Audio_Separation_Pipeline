@@ -1,30 +1,41 @@
 # Worker da RunPod: só o Demucs. Um pod por dublagem, criado pelo scripts/runpod_demucs.sh (docs/runpod.md).
 # Mesmo torch/demucs/soundfile do Dockerfile.prod, para os stems saírem iguais aos do servidor 2.
-# Build e envio (de uma máquina com docker, a imagem tem ~8 GB):
+# Build e envio (de uma máquina com docker e espaço; o servidor 1 serve):
 #   docker build -f Dockerfile.runpod -t ghcr.io/lqsteps/demucs-runpod:<versão> .
 #   docker push ghcr.io/lqsteps/demucs-runpod:<versão>
-# A RunPod roda em linux/amd64; o runtime 12.4 aceita qualquer driver que a RunPod filtra com minCudaVersion 12.4.
-FROM nvidia/cuda:12.4.1-runtime-ubuntu22.04
+#
+# O pod paga o tempo de baixar a imagem, então ela é a menor possível (versão 1: 10,1 GB; versão 2: ver docs/runpod.md):
+# - base ubuntu, e não nvidia/cuda: o torch cu121 do pip já traz as bibliotecas CUDA dele (pasta nvidia/ do
+#   site-packages). A base nvidia/cuda repetia 1,9 GB delas. O driver vem da máquina da RunPod, pelo
+#   NVIDIA Container Toolkit, que só precisa das duas variáveis NVIDIA_* abaixo;
+# - pip --no-cache-dir: a versão 1 levava 1,7 GB de cache do pip dentro da imagem;
+# - sem o triton (555 MB): só serve para o torch.compile, que o Demucs não usa;
+# - tudo num RUN só, para nada apagado depois ficar guardado numa camada anterior.
+FROM ubuntu:22.04
 
-RUN apt update && apt install -y \
+ENV NVIDIA_VISIBLE_DEVICES=all \
+    NVIDIA_DRIVER_CAPABILITIES=compute,utility \
+    DEBIAN_FRONTEND=noninteractive
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 \
     python3-venv \
     rsync \
     openssh-client \
     curl \
     ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
-
-WORKDIR /app
-
-RUN python3 -m venv .venv && \
-    .venv/bin/pip install -U pip setuptools wheel && \
-    .venv/bin/pip install torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cu121 && \
-    .venv/bin/pip install demucs==4.1.0 && \
-    .venv/bin/pip install soundfile==0.14.0
-
-# O mdx_extra (~640 MB) vai dentro da imagem: sem isso cada pod baixaria o modelo, e o download conta como tempo de GPU.
-RUN .venv/bin/python -c "from demucs.pretrained import get_model; get_model('mdx_extra')"
+    && rm -rf /var/lib/apt/lists/* \
+    && python3 -m venv .venv \
+    && .venv/bin/pip install --no-cache-dir -U pip setuptools wheel \
+    && .venv/bin/pip install --no-cache-dir torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cu121 \
+    && .venv/bin/pip install --no-cache-dir demucs==4.1.0 soundfile==0.14.0 \
+    && .venv/bin/pip uninstall -y triton \
+    && .venv/bin/python -c "from demucs.pretrained import get_model; get_model('mdx_extra')" \
+    && find .venv -name "__pycache__" -type d -prune -exec rm -rf {} +
+# O get_model acima deixa o mdx_extra (~640 MB) dentro da imagem: sem isso cada pod baixaria o modelo, e o
+# download conta como tempo de GPU.
 
 COPY runpod/worker.sh /app/worker.sh
 
