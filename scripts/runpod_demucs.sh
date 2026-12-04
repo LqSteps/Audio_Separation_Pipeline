@@ -136,7 +136,7 @@ fim() {
 
 # --- início ---
 wav="$1"
-nome="$(basename "${wav%.*}")"
+nome="$(basename -- "${wav%.*}")" # "--": no modo --limpa o argumento não é um arquivo
 POD=""
 GPU=""
 jobdir=""
