@@ -67,7 +67,7 @@ até 4 vezes mais rápido. Uma dublagem curta no lote deixa o pod dela apagado e
 |---|---|---|
 | `RUNPOD_GPUS` | A5000; A4000; A4500; 4000 Ada; 3090; A40 | GPUs tentadas em ordem, separadas por `;`. Os ids exatos saem do `tools/runpod_gpus.sh` |
 | `RUNPOD_CLOUDS` | `COMMUNITY SECURE` | Todas as GPUs na community primeiro; a secure é a reserva |
-| `RUNPOD_IMAGEM` | `ghcr.io/lqsteps/demucs-runpod:1` | Imagem do worker. Use uma tag fixa em produção |
+| `RUNPOD_IMAGEM` | `ghcr.io/lqsteps/demucs-runpod:2` | Imagem do worker. Use uma tag fixa em produção. A 2 tem 3,3 GB de download (a 1 tinha 6,7 GB) |
 | `RUNPOD_REGISTRY` | vazio | Id da credencial de registry na RunPod, se a imagem for privada |
 | `RUNPOD_DATACENTERS` | vazio | Ex.: `"EU-RO-1 EU-SE-1"` |
 | `RUNPOD_PARALELO` | `4` | Dublagens ao mesmo tempo, um pod cada |
@@ -82,7 +82,7 @@ repositório:
 
 ## Migração do servidor 2 para o servidor 1
 
-1. **Imagem do worker:** `docker build -f Dockerfile.runpod -t ghcr.io/lqsteps/demucs-runpod:1 .` e depois
+1. **Imagem do worker:** `docker build -f Dockerfile.runpod -t ghcr.io/lqsteps/demucs-runpod:<versão> .` e depois
    `docker push`. O push precisa de login no GHCR com escopo `write:packages`.
 2. **Servidor 1:** rodar `tools/runpod_setup_servidor1.sh`, que cria o usuário `runpod`, a chave e o
    `/mnt/16tb/runpod_jobs`. Depois gravar a chave da API em `/root/runpod-api-key` (`chmod 600`).

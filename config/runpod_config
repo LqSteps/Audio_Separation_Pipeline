@@ -5,7 +5,7 @@
 # Todo valor pode ser trocado por variável de ambiente no docker-compose.servidor1.yml.
 
 # Imagem do worker (Dockerfile.runpod). Mesmo torch/demucs da produção, com o mdx_extra dentro.
-RUNPOD_IMAGEM="${RUNPOD_IMAGEM:-ghcr.io/lqsteps/demucs-runpod:1}"
+RUNPOD_IMAGEM="${RUNPOD_IMAGEM:-ghcr.io/lqsteps/demucs-runpod:2}"
 # Id da credencial de registry da RunPod (Settings > Credentials), só se a imagem for privada.
 RUNPOD_REGISTRY="${RUNPOD_REGISTRY:-}"
 
